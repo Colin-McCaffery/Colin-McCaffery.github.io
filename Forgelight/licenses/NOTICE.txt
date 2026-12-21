@@ -1,0 +1,16 @@
+Forgelight — an unofficial Magic: The Gathering client for playing Commander
+against Forge AI opponents.
+
+Rules engine: Forge (https://github.com/Card-Forge/forge), GPL-3.0-or-later,
+compiled to WebAssembly by Manabrew as @manabrew/forge-wasm 0.2.0
+(https://github.com/witchesofthehill/manabrew), AGPL-3.0-or-later.
+Corresponding source for those components is available at those repositories.
+
+Commander precon deck lists: taken from Forge's res/quest/commanderprecons.
+Card images and data: Scryfall (https://scryfall.com), loaded at runtime.
+Mana symbols: Mana font by Andrew Gioia (MIT / SIL OFL).
+Fonts: Inter Tight, Barlow Condensed, Source Serif 4 (SIL OFL).
+
+Magic: The Gathering, card names, rules text and card images are property of
+Wizards of the Coast LLC. This app is not affiliated with or endorsed by
+Wizards of the Coast or the Forge project.
