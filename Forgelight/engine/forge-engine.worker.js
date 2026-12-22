@@ -110,6 +110,8 @@ async function startGame(requestId, args) {
   launcherUrl = (args && args.forgeLauncherUrl) || launcherUrl;
   wasmUrl = (args && args.forgeWasmUrl) || wasmUrl;
   if (args && args.wasmModule) self.__forgeWasmModule = args.wasmModule;
+  // Forgelight: a table that mixes people and Forge AI, all on one device.
+  if (args && Array.isArray(args.seats)) return void startSeatedGame(requestId, args);
   const humanDeck = args && args.deck;
   const requested = args && args.opponentDecks;
   const aiDecks = requested && requested.length ? requested : humanDeck ? [humanDeck] : [];
@@ -177,6 +179,57 @@ async function startGame(requestId, args) {
       reason: "worker_error",
       message: e && e.message ? e.message : String(e),
     });
+  }
+}
+
+/**
+ * Forgelight: like start_game, but args.seats = [{ deck, name, ai }] says who
+ * sits where. Every human seat gets its own buffer (and so its own view and
+ * prompts). Seat 0 must be human.
+ */
+async function startSeatedGame(requestId, args) {
+  const seats = args.seats;
+  if (seats.length < 2 || seats[0].ai) return postError(requestId, "seats needs two or more players and a human first seat");
+  if (!args.forgeAssets) return postError(requestId, "start_game arrived without the framed Forge assets");
+  self.__forgeAssets = args.forgeAssets;
+  try {
+    await boot();
+  } catch (e) {
+    return postError(requestId, `forge engine failed to load: ${e && e.message ? e.message : e}`);
+  }
+  // AI seats still need a buffer: the engine posts them states and the odd
+  // notice, and a seat without one falls through to seat 0.
+  const buffers = seats.map(() => new SharedArrayBuffer(SAB_SIZE));
+  self.__forgeSeatSabs = buffers;
+  self.__forgeSab = buffers[0];
+  gameRunning = true;
+  postEvent("game:sab", { buffer: buffers[0] });
+  buffers.forEach((buffer, index) => {
+    if (index > 0) postEvent("game:remote_sab", { buffer, playerSlot: `player-${index}` });
+  });
+  postResponse(requestId, "game-started");
+
+  const variant = forgeVariant(seats[0].deck);
+  const commanderGame = variant !== "Constructed";
+  const request = {
+    gameId: `forge-${Date.now()}`,
+    variant,
+    startingLife: args.startingLife || (commanderGame ? 40 : 20),
+    seed: Number.isFinite(args.seed) ? args.seed : Date.now() % 2147483647,
+    players: seats.map((s, i) => ({
+      name: s.name || `Player ${i + 1}`,
+      ai: !!s.ai,
+      deck: flatten(s.deck),
+      commanderNames: commanderGame ? commanderNames(s.deck, null) : [],
+    })),
+  };
+  try {
+    self.__forgeStartGame(JSON.stringify(request));
+    gameRunning = false;
+    postEvent("game:over", {});
+  } catch (e) {
+    gameRunning = false;
+    postEvent("game:forced_end", { reason: "worker_error", message: e && e.message ? e.message : String(e) });
   }
 }
 
